@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ปลาหมุน - Spinning Fish</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for Sound Effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Canvas Confetti for Celebrations -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Google Fonts: Kanit & Prompt for Thai Aesthetics -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Kanit', sans-serif;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Custom Animations & Effects */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-12px); }
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { filter: drop-shadow(0 0 15px rgba(255, 255, 255, 0.4)); }
+            50% { filter: drop-shadow(0 0 30px rgba(255, 255, 255, 0.9)); }
+        }
+
+        @keyframes disco-bg {
+            0% { background-color: #ff0055; }
+            20% { background-color: #ff9900; }
+            40% { background-color: #00cc66; }
+            60% { background-color: #0099ff; }
+            80% { background-color: #9900ff; }
+            100% { background-color: #ff0055; }
+        }
+
+        @keyframes bubble-rise {
+            0% {
+                transform: translateY(100vh) scale(0.5);
+                opacity: 0;
+            }
+            20% {
+                opacity: 0.6;
+            }
+            80% {
+                opacity: 0.6;
+            }
+            100% {
+                transform: translateY(-10vh) scale(1.2);
+                opacity: 0;
+            }
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+
+        .floating-wrapper {
+            animation: float 3.5s ease-in-out infinite;
+        }
+
+        .party-mode-bg {
+            animation: disco-bg 1.5s linear infinite !important;
+        }
+
+        .party-fish-glow {
+            animation: pulse-glow 0.4s ease-in-out infinite;
+        }
+
+        /* Background Themes */
+        .bg-deep-sea {
+            background: radial-gradient(circle at 50% 20%, #0284c7, #0369a1, #0c4a6e, #082f49);
+        }
+        .bg-aquarium {
+            background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 40%, #0284c7 85%, #fde047 86%, #eab308 100%);
+        }
+        .bg-space {
+            background: radial-gradient(ellipse at bottom, #1e1b4b 0%, #090a0f 100%);
+        }
+        .bg-disco {
+            background: linear-gradient(135deg, #2e1065, #701a75, #831843);
+        }
+
+        /* Bubble & Star Particles */
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .bubble {
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.1));
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            animation: bubble-rise linear infinite;
+        }
+
+        .star {
+            background: white;
+            border-radius: 50%;
+            animation: twinkle ease-in-out infinite;
+        }
+
+        /* Custom Glassmorphism Panel */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+
+        /* Active Button State */
+        .btn-active {
+            background-color: #facc15 !important;
+            color: #1e293b !important;
+            font-weight: 700;
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(250, 204, 21, 0.6);
+        }
+
+        /* Toast Notification */
+        #toast-container {
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body id="app-body" class="bg-deep-sea text-white min-h-screen flex flex-col justify-between transition-colors duration-700 relative">
+
+    <!-- Background Particles Container -->
+    <div id="particles-container" class="fixed inset-0 overflow-hidden pointer-events-none z-0"></div>
+
+    <!-- Disco Lights Overlay (Hidden unless Party Mode is active) -->
+    <div id="disco-overlay" class="fixed inset-0 pointer-events-none z-0 opacity-0 transition-opacity duration-300" style="background: repeating-conic-gradient(from 0deg, rgba(255,255,255,0.15) 0deg 15deg, transparent 15deg 30deg);"></div>
+
+    <!-- Top Header & Stats -->
+    <header class="relative z-10 w-full max-w-5xl mx-auto px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-yellow-400 text-slate-900 flex items-center justify-center text-2xl shadow-lg transform -rotate-6">
+                🐟
+            </div>
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight drop-shadow-md">ปลาหมุน <span class="text-yellow-300 text-lg sm:text-xl font-semibold">Spinning Fish</span></h1>
+                <p class="text-xs sm:text-sm text-sky-100 opacity-90">จิ้มที่ตัวปลาเพื่อเร่งความเร็ว & เด้งดึ๋ง!</p>
+            </div>
+        </div>
+
+        <!-- Spin Counter & Sound Toggle -->
+        <div class="flex items-center gap-3">
+            <!-- Sound Toggle Button -->
+            <button id="btn-sound" onclick="toggleSound()" class="glass-panel p-3 rounded-2xl hover:bg-white/25 transition active:scale-95 flex items-center justify-center shadow-md" title="เปิด/ปิดเสียง">
+                <i id="sound-icon" class="fa-solid fa-volume-high text-xl text-yellow-300"></i>
+            </button>
+
+            <!-- Revolution Counter Card -->
+            <div class="glass-panel px-5 py-2 rounded-2xl flex items-center gap-3 shadow-lg border-2 border-yellow-400/50">
+                <div class="text-right">
+                    <div class="text-xs text-sky-100 uppercase tracking-wider font-semibold">หมุนไปแล้ว</div>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-yellow-300 leading-none" id="spin-counter">0 <span class="text-sm font-normal text-white">รอบ</span></div>
+                </div>
+                <button onclick="resetCounter()" class="p-2 rounded-xl bg-white/10 hover:bg-white/25 text-xs transition active:scale-90" title="รีเซ็ตจำนวนรอบ">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast / Milestone Notification Banner -->
+    <div id="toast-container" class="fixed top-24 left-1/2 transform -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-full max-w-md px-4"></div>
+
+    <!-- Main Center Stage: The Spinning Fish -->
+    <main class="relative z-10 flex-1 flex flex-col items-center justify-center my-4 px-4">
+        
+        <!-- Speed & Boost Indicator Badge -->
+        <div id="status-badge" class="mb-4 px-4 py-1.5 rounded-full glass-panel text-sm font-semibold flex items-center gap-2 shadow-md transition-all">
+            <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-green-400 animate-ping"></span>
+            <span id="status-text">กำลังหมุน: ความเร็วปกติ</span>
+        </div>
+
+        <!-- Interactive Fish Container -->
+        <div class="floating-wrapper relative flex items-center justify-center">
+            <!-- Ripple Ring Effect on Tap -->
+            <div id="tap-ripple" class="absolute w-64 h-64 sm:w-80 sm:h-80 rounded-full border-4 border-yellow-300 opacity-0 pointer-events-none"></div>
+
+            <!-- Clickable Fish Wrapper (Handles Scale/Bounce) -->
+            <div id="fish-bounce-wrapper" onclick="boostFish(event)" class="cursor-pointer transition-transform duration-150 ease-out active:scale-90 p-6 rounded-full flex items-center justify-center">
+                <!-- Rotating Element (Handles Smooth JS Rotation) -->
+                <div id="fish-spinner" class="w-56 h-56 sm:w-72 sm:h-72 flex items-center justify-center will-change-transform">
+                    <!-- SVG Fish Graphics Injected Here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Hint -->
+        <p class="mt-4 text-xs sm:text-sm text-white/80 bg-black/20 px-4 py-1.5 rounded-full backdrop-blur-sm">
+            💡 เคล็ดลับ: กดที่ตัวปลาซ้ำๆ เพื่อปั่นเทอร์โบ!
+        </p>
+    </main>
+
+    <!-- Bottom Control Dashboard -->
+    <footer class="relative z-10 w-full max-w-5xl mx-auto px-3 pb-4 sm:pb-6">
+        <div class="glass-panel rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4">
+            
+            <!-- Row 1: Primary Playback & Direction & Party Mode -->
+            <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+                <!-- Play / Pause Button -->
+                <button id="btn-play-pause" onclick="togglePlay()" class="flex-1 sm:flex-none min-w-[130px] py-3 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-base shadow-lg transition transform active:scale-95 flex items-center justify-center gap-2">
+                    <i id="play-icon" class="fa-solid fa-pause"></i>
+                    <span id="play-text">หยุดหมุน</span>
+                </button>
+
+                <!-- Direction Toggle Button -->
+                <button id="btn-direction" onclick="toggleDirection()" class="flex-1 sm:flex-none min-w-[160px] py-3 px-5 rounded-2xl bg-white/20 hover:bg-white/30 text-white font-semibold text-sm sm:text-base shadow-md transition transform active:scale-95 flex items-center justify-center gap-2">
+                    <i id="dir-icon" class="fa-solid fa-rotate-right"></i>
+                    <span id="dir-text">ตามเข็มนาฬิกา</span>
+                </button>
+
+                <!-- Party Mode Toggle -->
+                <button id="btn-party" onclick="togglePartyMode()" class="w-full sm:w-auto py-3 px-6 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 hover:from-pink-400 hover:to-indigo-400 text-white font-extrabold text-base shadow-lg transition transform active:scale-95 flex items-center justify-center gap-2 border border-white/30">
+                    <span>🪩 โหมดปาร์ตี้ปลาหมุน</span>
+                </button>
+            </div>
+
+            <!-- Row 2: Speed Controls -->
+            <div class="bg-black/20 p-2.5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-2">
+                <span class="text-xs sm:text-sm font-semibold text-sky-100 px-2 flex items-center gap-1.5">
+                    <i class="fa-solid fa-gauge-high text-yellow-300"></i> ระดับความเร็ว:
+                </span>
+                <div class="grid grid-cols-4 gap-1.5 sm:gap-2 w-full sm:w-auto flex-1 max-w-xl">
+                    <button onclick="setSpeed('slow')" data-speed="slow" class="speed-btn py-2 px-2 rounded-xl bg-white/10 hover:bg-white/25 text-xs sm:text-sm font-medium transition">🐢 ช้า</button>
+                    <button onclick="setSpeed('normal')" data-speed="normal" class="speed-btn btn-active py-2 px-2 rounded-xl bg-white/10 hover:bg-white/25 text-xs sm:text-sm font-medium transition">🐟 ปกติ</button>
+                    <button onclick="setSpeed('fast')" data-speed="fast" class="speed-btn py-2 px-2 rounded-xl bg-white/10 hover:bg-white/25 text-xs sm:text-sm font-medium transition">⚡ เร็ว</button>
+                    <button onclick="setSpeed('turbo')" data-speed="turbo" class="speed-btn py-2 px-2 rounded-xl bg-white/10 hover:bg-white/25 text-xs sm:text-sm font-medium transition">🚀 แสง/เทอร์โบ</button>
+                </div>
+            </div>
+
+            <!-- Row 3: Fish Species & Background Selectors -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                
+                <!-- Fish Selector -->
+                <div class="bg-black/20 p-2.5 rounded-2xl flex flex-col gap-2">
+                    <span class="text-xs font-semibold text-sky-100 px-1 flex items-center gap-1.5">
+                        <i class="fa-solid fa-fish text-yellow-300"></i> เลือกชนิดปลา:
+                    </span>
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button onclick="selectFish('platu')" data-fish="platu" class="fish-btn btn-active py-2 px-1 rounded-xl bg-white/10 hover:bg-white/25 text-xs font-medium transition flex flex-col items-center gap-1">
+                            <span class="text-lg">🐟</span>
+                            <span class="truncate w-full text-center">ปลาทูแม่กลอง</span>
+                        </button>
+                        <button onclick="selectFish('goldfish')" data-fish="goldfish" class="fish-btn py-2 px-1 rounded-xl bg-white/10 hover:bg-white/25 text-xs font-medium transition flex flex-col items-center gap-1">
+                            <span class="text-lg">🐠</span>
+                            <span class="truncate w-full text-center">ปลาทอง</span>
+                        </button>
+                        <button onclick="selectFish('puffer')" data-fish="puffer" class="fish-btn py-2 px-1 rounded-xl bg-white/10 hover:bg-white/25 text-xs font-medium transition flex flex-col items-center gap-1">
+                            <span class="text-lg">🐡</span>
+                            <span class="truncate w-full text-center">ปลาปักเป้า</span>
+                        </button>
+                        <button onclick="selectFish('shark')" data-fish="shark" class="fish-btn py-2 px-1 rounded-xl bg-white/10 hover:bg-white/25 text-xs font-medium transition flex flex-col items-center gap-1">
+                            <span class="text-lg">🦈</span>
+                            <span class="truncate w-full text-center">ปลาฉลาม</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Background Theme Selector -->
+                <div class="bg-black/20 p-2.5 rounded-2xl flex flex-col gap-2">
+                    <span class="text-xs font-semibold text-sky-100 px-1 flex items-center gap-1.5">
+                        <i class="fa-solid fa-image text-yellow-300"></i> เลือกฉากหลัง:
+                    </span>
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button onclick="selectBg('deep-sea')" data-bg="deep-sea" class="bg-btn btn-active py-2 px-1 rounded-xl bg-white/10 hover:bg-white/25 text-xs font-medium transition flex flex-col items-center gap-1">
+                            <span class="text-lg">🌊</span>
+                            <span class="truncate w-full text-center">ใต้ทะเลลึก</span>
+                        </button>
+                        <button onclick="selectBg('aquarium')" data-bg="aquarium" class="bg-btn py-2 px-1 rounded-xl bg-white/10 hover:bg-white/25 text-xs font-medium transition flex flex-col items-center gap-1">
+                            <span class="text-lg">🪸</span>
+                            <span class="truncate w-full text-center">ตู้ปลาใส</span>
+                        </button>
+                        <button onclick="selectBg('space')" data-bg="space" class="bg-btn py-2 px-1 rounded-xl bg-white/10 hover:bg-white/25 text-xs font-medium transition flex flex-col items-center gap-1">
+                            <span class="text-lg">🚀</span>
+                            <span class="truncate w-full text-center">อวกาศ</span>
+                        </button>
+                        <button onclick="selectBg('disco')" data-bg="disco" class="bg-btn py-2 px-1 rounded-xl bg-white/10 hover:bg-white/25 text-xs font-medium transition flex flex-col items-center gap-1">
+                            <span class="text-lg">🪩</span>
+                            <span class="truncate w-full text-center">ดิสโก้เทค</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </footer>
+
+    <!-- Application Logic -->
+    <script>
+        /**
+         * State Management
+         */
+        const state = {
+            isSpinning: true,
+            direction: 1, // 1 = Clockwise, -1 = Counter-Clockwise
+            speedPreset: 'normal',
+            baseSpeed: 180, // Degrees per second
+            boostVelocity: 0, // Extra degrees per second from clicking
+            currentAngle: 0,
+            totalDegrees: 0,
+            spinCount: 0,
+            lastMilestone: 0,
+            currentFish: 'platu',
+            currentBg: 'deep-sea',
+            isPartyMode: false,
+            soundEnabled: true,
+            lastFrameTime: performance.now()
+        };
+
+        const speedMap = {
+            slow: { degPerSec: 60, label: 'ช้าๆ ชิลๆ' },
+            normal: { degPerSec: 180, label: 'ความเร็วปกติ' },
+            fast: { degPerSec: 540, label: 'เร็วแรง!' },
+            turbo: { degPerSec: 1440, label: 'ความเร็วแสง/เทอร์โบ 🔥' }
+        };
+
+        /**
+         * Custom Cute Vector Fish SVGs
+         */
+        const fishSVGs = {
+            // 1. ปลาทูหน้างอคอหัก (Thai Mackerel - Pla Tu)
+            platu: `
+                <svg viewBox="0 0 300 220" class="w-full h-full drop-shadow-2xl">
+                    <defs>
+                        <linearGradient id="platuBody" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#3b82f6"/>
+                            <stop offset="45%" stop-color="#93c5fd"/>
+                            <stop offset="55%" stop-color="#f8fafc"/>
+                            <stop offset="100%" stop-color="#cbd5e1"/>
+                        </linearGradient>
+                    </defs>
+                    <!-- Group tilted to give the signature "หน้างอคอหัก" (bent neck) look -->
+                    <g transform="translate(150, 110) rotate(-12) translate(-150, -110)">
+                        <!-- Tail Fin -->
+                        <path d="M 45 110 L 10 70 L 25 110 L 10 150 Z" fill="#eab308" stroke="#ca8a04" stroke-width="3" stroke-linejoin="round"/>
+                        <!-- Dorsal Fin -->
+                        <path d="M 110 62 Q 140 30 175 62 Z" fill="#60a5fa" stroke="#2563eb" stroke-width="3"/>
+                        <!-- Ventral Fin -->
+                        <path d="M 120 155 Q 145 180 170 155 Z" fill="#94a3b8"/>
+                        <!-- Main Body -->
+                        <path d="M 40 110 C 70 50, 190 45, 245 95 C 265 112, 260 138, 235 148 C 180 168, 70 165, 40 110 Z" fill="url(#platuBody)" stroke="#1e3a8a" stroke-width="4"/>
+                        <!-- Mackerel Stripes -->
+                        <path d="M 110 68 Q 115 85 108 98 M 130 64 Q 135 85 128 98 M 150 63 Q 155 85 148 98 M 170 65 Q 175 85 168 98" stroke="#1d4ed8" stroke-width="3.5" stroke-linecap="round" fill="none" opacity="0.7"/>
+                        <!-- Gill & Bent Neck Crease -->
+                        <path d="M 200 72 Q 185 110 202 150" stroke="#1e3a8a" stroke-width="4" fill="none" stroke-linecap="round"/>
+                        <!-- Side Fin -->
+                        <path d="M 185 115 L 145 130 L 175 138 Z" fill="#fde047" stroke="#ca8a04" stroke-width="2.5" stroke-linejoin="round"/>
+                        <!-- Cute Big Eye -->
+                        <circle cx="228" cy="105" r="14" fill="white" stroke="#0f172a" stroke-width="3"/>
+                        <circle cx="231" cy="105" r="7" fill="#0f172a"/>
+                        <circle cx="234" cy="102" r="2.5" fill="white"/>
+                        <!-- Cute Pouty Mouth (หน้างอ) -->
+                        <path d="M 248 128 Q 256 122 260 130" stroke="#0f172a" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                        <!-- Blush -->
+                        <ellipse cx="222" cy="124" rx="7" ry="4" fill="#fb7185" opacity="0.7"/>
+                    </g>
+                </svg>
+            `,
+            // 2. ปลาทอง (Cute Chubby Goldfish)
+            goldfish: `
+                <svg viewBox="0 0 300 220" class="w-full h-full drop-shadow-2xl">
+                    <defs>
+                        <radialGradient id="goldBody" cx="60%" cy="40%" r="60%">
+                            <stop offset="0%" stop-color="#fde047"/>
+                            <stop offset="60%" stop-color="#f97316"/>
+                            <stop offset="100%" stop-color="#ea580c"/>
+                        </radialGradient>
+                    </defs>
+                    <!-- Flowing Fancy Tail -->
+                    <path d="M 75 110 C 35 45, 5 60, 25 110 C 5 160, 35 175, 75 110 Z" fill="#fb923c" stroke="#c2410c" stroke-width="3"/>
+                    <path d="M 75 110 C 45 75, 20 85, 40 110 C 20 135, 45 145, 75 110 Z" fill="#fed7aa" opacity="0.7"/>
+                    <!-- Top Fin -->
+                    <path d="M 110 55 C 130 20, 175 25, 185 58 Z" fill="#fb923c" stroke="#c2410c" stroke-width="3"/>
+                    <!-- Bottom Fin -->
+                    <path d="M 120 165 C 135 190, 165 188, 175 162 Z" fill="#fb923c" stroke="#c2410c" stroke-width="3"/>
+                    <!-- Chubby Round Body -->
+                    <ellipse cx="160" cy="110" rx="90" ry="62" fill="url(#goldBody)" stroke="#9a3412" stroke-width="4"/>
+                    <!-- Scales Pattern -->
+                    <path d="M 135 90 Q 145 100 135 110 M 155 85 Q 165 95 155 105 M 155 115 Q 165 125 155 135" stroke="#fff7ed" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.6"/>
+                    <!-- Side Fin -->
+                    <path d="M 175 120 C 145 125, 140 150, 170 142 Z" fill="#fed7aa" stroke="#c2410c" stroke-width="2.5"/>
+                    <!-- Big Anime Eye -->
+                    <circle cx="215" cy="95" r="16" fill="white" stroke="#431407" stroke-width="3"/>
+                    <circle cx="219" cy="95" r="9" fill="#1e293b"/>
+                    <circle cx="222" cy="91" r="3.5" fill="white"/>
+                    <!-- Cute Kissy Lips -->
+                    <ellipse cx="250" cy="115" rx="6" ry="8" fill="#fb7185" stroke="#9a3412" stroke-width="2.5"/>
+                    <!-- Rosy Cheek -->
+                    <ellipse cx="208" cy="118" rx="9" ry="5" fill="#f43f5e" opacity="0.6"/>
+                </svg>
+            `,
+            // 3. ปลาปักเป้า (Spiky Cute Pufferfish)
+            puffer: `
+                <svg viewBox="0 0 300 220" class="w-full h-full drop-shadow-2xl">
+                    <defs>
+                        <radialGradient id="pufferBody" cx="50%" cy="40%" r="55%">
+                            <stop offset="0%" stop-color="#fef08a"/>
+                            <stop offset="65%" stop-color="#eab308"/>
+                            <stop offset="100%" stop-color="#a16207"/>
+                        </radialGradient>
+                    </defs>
+                    <!-- Small Tail -->
+                    <path d="M 70 110 L 35 85 L 42 110 L 35 135 Z" fill="#facc15" stroke="#854d0e" stroke-width="3" stroke-linejoin="round"/>
+                    <!-- Spikes Around Body -->
+                    <g fill="#fef9c3" stroke="#854d0e" stroke-width="2.5" stroke-linejoin="round">
+                        <polygon points="150,25 142,45 158,45"/>
+                        <polygon points="150,195 142,175 158,175"/>
+                        <polygon points="95,45 95,65 110,55"/>
+                        <polygon points="205,45 190,55 205,65"/>
+                        <polygon points="95,175 110,165 95,155"/>
+                        <polygon points="205,175 205,155 190,165"/>
+                        <polygon points="75,80 90,85 82,98"/>
+                        <polygon points="75,140 82,122 90,135"/>
+                    </g>
+                    <!-- Inflated Round Body -->
+                    <circle cx="155" cy="110" r="72" fill="url(#pufferBody)" stroke="#713f12" stroke-width="4"/>
+                    <!-- White Belly -->
+                    <path d="M 90 125 A 70 65 0 0 0 220 125 Q 155 145 90 125 Z" fill="#fefce8" opacity="0.9"/>
+                    <!-- Spots -->
+                    <circle cx="125" cy="70" r="6" fill="#854d0e" opacity="0.5"/>
+                    <circle cx="155" cy="60" r="8" fill="#854d0e" opacity="0.5"/>
+                    <circle cx="180" cy="75" r="5" fill="#854d0e" opacity="0.5"/>
+                    <!-- Tiny Flapping Fin -->
+                    <path d="M 145 112 L 120 100 L 122 125 Z" fill="#fde047" stroke="#854d0e" stroke-width="2.5" stroke-linejoin="round"/>
+                    <!-- Wide Surprised Eyes -->
+                    <circle cx="195" cy="95" r="15" fill="white" stroke="#422006" stroke-width="3"/>
+                    <circle cx="198" cy="95" r="7" fill="#0f172a"/>
+                    <circle cx="200" cy="92" r="2.5" fill="white"/>
+                    <!-- O-shaped Mouth -->
+                    <circle cx="222" cy="115" r="8" fill="#fb7185" stroke="#713f12" stroke-width="3"/>
+                </svg>
+            `,
+            // 4. ปลาฉลาม (Friendly Cool Shark)
+            shark: `
+                <svg viewBox="0 0 300 220" class="w-full h-full drop-shadow-2xl">
+                    <defs>
+                        <linearGradient id="sharkBody" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#334155"/>
+                            <stop offset="55%" stop-color="#64748b"/>
+                            <stop offset="60%" stop-color="#f1f5f9"/>
+                            <stop offset="100%" stop-color="#cbd5e1"/>
+                        </linearGradient>
+                    </defs>
+                    <!-- Crescent Tail -->
+                    <path d="M 55 110 L 15 55 L 35 110 L 20 155 Z" fill="#475569" stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"/>
+                    <!-- Iconic Dorsal Fin -->
+                    <path d="M 125 65 C 130 20, 155 20, 165 65 Z" fill="#475569" stroke="#1e293b" stroke-width="3.5"/>
+                    <!-- Torpedo Body -->
+                    <path d="M 45 110 C 80 55, 200 50, 265 105 C 245 145, 140 160, 45 110 Z" fill="url(#sharkBody)" stroke="#1e293b" stroke-width="4"/>
+                    <!-- Gill Slits -->
+                    <path d="M 185 95 L 182 115 M 193 95 L 190 115 M 201 95 L 198 115" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+                    <!-- Pectoral Fin -->
+                    <path d="M 165 122 L 130 160 L 185 135 Z" fill="#475569" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
+                    <!-- Cool Confident Eye -->
+                    <circle cx="222" cy="95" r="11" fill="white" stroke="#0f172a" stroke-width="3"/>
+                    <circle cx="225" cy="95" r="5.5" fill="#0f172a"/>
+                    <circle cx="227" cy="93" r="2" fill="white"/>
+                    <!-- Eyebrow for cute cool expression -->
+                    <path d="M 212 82 L 232 86" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+                    <!-- Tooth Grin -->
+                    <path d="M 215 118 Q 238 128 255 112" stroke="#0f172a" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <polygon points="223,120 227,127 231,121" fill="white"/>
+                    <polygon points="235,121 239,128 243,120" fill="white"/>
+                </svg>
+            `
+        };
+
+        /**
+         * Sound Synthesis with Tone.js (No external audio files needed)
+         */
+        let synth = null;
+        let polySynth = null;
+
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.Synth({
+                    oscillator: { type: 'sine' },
+                    envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 }
+                }).toDestination();
+
+                polySynth = new Tone.PolySynth(Tone.Synth).toDestination();
+                polySynth.volume.value = -6;
+            }
+        }
+
+        function playSound(type) {
+            if (!state.soundEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                initAudio();
+
+                const now = Tone.now();
+                if (type === 'boing') {
+                    // Cute water bubble / boing sound on fish tap
+                    synth.triggerAttackRelease('C5', '16n', now);
+                    synth.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+                } else if (type === 'click') {
+                    synth.triggerAttackRelease('G4', '32n', now);
+                } else if (type === 'milestone') {
+                    // Celebratory arpeggio
+                    polySynth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n', now);
+                }
+            } catch (e) {
+                console.warn('Audio playback skipped:', e);
+            }
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            if (state.soundEnabled) {
+                icon.className = 'fa-solid fa-volume-high text-xl text-yellow-300';
+                playSound('click');
+                showToast('🔊 เปิดเสียงประกอบแล้ว');
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark text-xl text-slate-400';
+                showToast('🔇 ปิดเสียงประกอบแล้ว');
+            }
+        }
+
+        /**
+         * Main Animation Loop (Smooth 60fps Rotation & Counter)
+         */
+        const fishSpinner = document.getElementById('fish-spinner');
+        const spinCounterEl = document.getElementById('spin-counter');
+
+        function animateLoop(currentTime) {
+            const deltaTime = (currentTime - state.lastFrameTime) / 1000; // in seconds
+            state.lastFrameTime = currentTime;
+
+            // Decay boost velocity smoothly over time
+            if (state.boostVelocity > 0) {
+                state.boostVelocity = Math.max(0, state.boostVelocity - 650 * deltaTime);
+            }
+
+            // Calculate effective speed
+            const activeBaseSpeed = state.isSpinning ? state.baseSpeed : 0;
+            const totalSpeed = activeBaseSpeed + state.boostVelocity;
+
+            if (totalSpeed > 0.1) {
+                const deltaAngle = totalSpeed * deltaTime * state.direction;
+                state.currentAngle = (state.currentAngle + deltaAngle) % 360;
+                state.totalDegrees += Math.abs(deltaAngle);
+
+                // Apply rotation transform
+                fishSpinner.style.transform = `rotate(${state.currentAngle}deg)`;
+
+                // Check full revolutions
+                const newSpinCount = Math.floor(state.totalDegrees / 360);
+                if (newSpinCount > state.spinCount) {
+                    state.spinCount = newSpinCount;
+                    spinCounterEl.innerHTML = `${state.spinCount.toLocaleString()} <span class="text-sm font-normal text-white">รอบ</span>`;
+                    checkMilestones(state.spinCount);
+                }
+            }
+
+            updateStatusUI(totalSpeed);
+            requestAnimationFrame(animateLoop);
+        }
+
+        /**
+         * Milestone Celebrations (10, 25, 50, 100, every 100)
+         */
+        function checkMilestones(count) {
+            const milestones = [10, 25, 50, 100, 200, 300, 500, 1000];
+            if (milestones.includes(count) || (count > 100 && count % 100 === 0)) {
+                playSound('milestone');
+                showToast(`🎉 สุดยอด! ปลาหมุนครบ ${count.toLocaleString()} รอบแล้ว!`, true);
+                triggerConfetti();
+            }
+        }
+
+        function triggerConfetti() {
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 70,
+                    spread: 70,
+                    origin: { y: 0.6 }
+                });
+            }
+        }
+
+        /**
+         * Interactive Tap / Click on Fish (Boost & Bounce)
+         */
+        function boostFish(event) {
+            playSound('boing');
+
+            // Add burst of rotational velocity
+            state.boostVelocity = Math.min(2500, state.boostVelocity + 480);
+
+            // Bounce animation on wrapper
+            const bounceWrapper = document.getElementById('fish-bounce-wrapper');
+            bounceWrapper.style.transform = 'scale(1.22)';
+            setTimeout(() => {
+                bounceWrapper.style.transform = 'scale(1)';
+            }, 140);
+
+            // Ripple ring animation
+            const ripple = document.getElementById('tap-ripple');
+            ripple.style.transition = 'none';
+            ripple.style.transform = 'scale(0.6)';
+            ripple.style.opacity = '0.9';
+            
+            // Force reflow
+            void ripple.offsetWidth;
+            
+            ripple.style.transition = 'transform 0.5s ease-out, opacity 0.5s ease-out';
+            ripple.style.transform = 'scale(1.4)';
+            ripple.style.opacity = '0';
+
+            // Spawn mini floating "+Boost!" text at click position
+            if (event) {
+                spawnFloatingText(event.clientX, event.clientY, '⚡ บูสต์!');
+            }
+        }
+
+        function spawnFloatingText(x, y, text) {
+            const el = document.createElement('div');
+            el.textContent = text;
+            el.className = 'fixed pointer-events-none font-extrabold text-yellow-300 text-lg drop-shadow-md z-50 transition-all duration-700 ease-out';
+            el.style.left = `${x - 25}px`;
+            el.style.top = `${y - 20}px`;
+            document.body.appendChild(el);
+
+            requestAnimationFrame(() => {
+                el.style.transform = 'translateY(-45px) scale(1.2)';
+                el.style.opacity = '0';
+            });
+
+            setTimeout(() => el.remove(), 700);
+        }
+
+        /**
+         * Controls & UI Updates
+         */
+        function togglePlay() {
+            playSound('click');
+            state.isSpinning = !state.isSpinning;
+            const btn = document.getElementById('btn-play-pause');
+            const icon = document.getElementById('play-icon');
+            const text = document.getElementById('play-text');
+
+            if (state.isSpinning) {
+                btn.className = 'flex-1 sm:flex-none min-w-[130px] py-3 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-base shadow-lg transition transform active:scale-95 flex items-center justify-center gap-2';
+                icon.className = 'fa-solid fa-pause';
+                text.textContent = 'หยุดหมุน';
+            } else {
+                btn.className = 'flex-1 sm:flex-none min-w-[130px] py-3 px-5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-base shadow-lg transition transform active:scale-95 flex items-center justify-center gap-2';
+                icon.className = 'fa-solid fa-play';
+                text.textContent = 'เริ่มหมุน';
+            }
+        }
+
+        function toggleDirection() {
+            playSound('click');
+            state.direction *= -1;
+            const icon = document.getElementById('dir-icon');
+            const text = document.getElementById('dir-text');
+
+            if (state.direction === 1) {
+                icon.className = 'fa-solid fa-rotate-right';
+                text.textContent = 'ตามเข็มนาฬิกา';
+            } else {
+                icon.className = 'fa-solid fa-rotate-left';
+                text.textContent = 'ทวนเข็มนาฬิกา';
+            }
+        }
+
+        function setSpeed(preset) {
+            playSound('click');
+            state.speedPreset = preset;
+            state.baseSpeed = speedMap[preset].degPerSec;
+
+            // Ensure fish starts spinning if user selects a speed while paused
+            if (!state.isSpinning) {
+                togglePlay();
+            }
+
+            // Update active button styling
+            document.querySelectorAll('.speed-btn').forEach(btn => {
+                btn.classList.toggle('btn-active', btn.dataset.speed === preset);
+            });
+        }
+
+        function selectFish(fishKey) {
+            playSound('click');
+            state.currentFish = fishKey;
+            fishSpinner.innerHTML = fishSVGs[fishKey];
+
+            document.querySelectorAll('.fish-btn').forEach(btn => {
+                btn.classList.toggle('btn-active', btn.dataset.fish === fishKey);
+            });
+        }
+
+        function selectBg(bgKey) {
+            playSound('click');
+            state.currentBg = bgKey;
+            const body = document.getElementById('app-body');
+            
+            // Remove existing theme classes
+            body.classList.remove('bg-deep-sea', 'bg-aquarium', 'bg-space', 'bg-disco');
+            body.classList.add(`bg-${bgKey}`);
+
+            document.querySelectorAll('.bg-btn').forEach(btn => {
+                btn.classList.toggle('btn-active', btn.dataset.bg === bgKey);
+            });
+
+            generateParticles(bgKey);
+        }
+
+        function togglePartyMode() {
+            state.isPartyMode = !state.isPartyMode;
+            const body = document.getElementById('app-body');
+            const discoOverlay = document.getElementById('disco-overlay');
+            const btnParty = document.getElementById('btn-party');
+
+            if (state.isPartyMode) {
+                playSound('milestone');
+                body.classList.add('party-mode-bg');
+                discoOverlay.style.opacity = '1';
+                fishSpinner.classList.add('party-fish-glow');
+                btnParty.classList.add('ring-4', 'ring-yellow-300', 'scale-105');
+                showToast('🪩 เปิดโหมดปาร์ตี้ปลาหมุน! ตื๊ดดดด!', true);
+                
+                // Auto spin if paused
+                if (!state.isSpinning) togglePlay();
+            } else {
+                playSound('click');
+                body.classList.remove('party-mode-bg');
+                discoOverlay.style.opacity = '0';
+                fishSpinner.classList.remove('party-fish-glow');
+                btnParty.classList.remove('ring-4', 'ring-yellow-300', 'scale-105');
+                showToast('ปิดโหมดปาร์ตี้แล้ว');
+            }
+        }
+
+        function resetCounter() {
+            playSound('click');
+            state.totalDegrees = 0;
+            state.spinCount = 0;
+            spinCounterEl.innerHTML = `0 <span class="text-sm font-normal text-white">รอบ</span>`;
+            showToast('รีเซ็ตจำนวนรอบเป็น 0 แล้ว');
+        }
+
+        function updateStatusUI(totalSpeed) {
+            const statusText = document.getElementById('status-text');
+            const statusDot = document.getElementById('status-dot');
+
+            if (totalSpeed <= 0.1) {
+                statusText.textContent = 'หยุดนิ่ง (พักเหนื่อย)';
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
+            } else if (state.boostVelocity > 100) {
+                statusText.textContent = '🔥 กำลังติดเทอร์โบบูสต์!!';
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-yellow-300 animate-ping';
+            } else {
+                statusText.textContent = `กำลังหมุน: ${speedMap[state.speedPreset].label}`;
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+            }
+        }
+
+        /**
+         * Custom Toast Notification (Replaces alert())
+         */
+        function showToast(message, isHighlight = false) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            toast.className = `px-5 py-2.5 rounded-2xl font-bold text-sm sm:text-base shadow-xl transition-all duration-300 transform -translate-y-4 opacity-0 text-center ${
+                isHighlight 
+                ? 'bg-gradient-to-r from-yellow-400 via-amber-400 to-orange-400 text-slate-950 border-2 border-white' 
+                : 'bg-slate-900/85 text-white backdrop-blur-md border border-white/20'
+            }`;
+            toast.textContent = message;
+            
+            container.appendChild(toast);
+
+            // Animate in
+            requestAnimationFrame(() => {
+                toast.classList.remove('-translate-y-4', 'opacity-0');
+            });
+
+            // Remove after 2.8s
+            setTimeout(() => {
+                toast.classList.add('-translate-y-4', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
+        }
+
+        /**
+         * Dynamic Background Particles (Bubbles or Stars)
+         */
+        function generateParticles(theme) {
+            const container = document.getElementById('particles-container');
+            container.innerHTML = '';
+
+            const isSpace = theme === 'space';
+            const count = isSpace ? 45 : 22;
+
+            for (let i = 0; i < count; i++) {
+                const p = document.createElement('div');
+                p.classList.add('particle');
+
+                if (isSpace) {
+                    p.classList.add('star');
+                    const size = Math.random() * 3 + 1.5;
+                    p.style.width = `${size}px`;
+                    p.style.height = `${size}px`;
+                    p.style.left = `${Math.random() * 100}vw`;
+                    p.style.top = `${Math.random() * 100}vh`;
+                    p.style.animationDuration = `${Math.random() * 2 + 1.5}s`;
+                    p.style.animationDelay = `${Math.random() * 2}s`;
+                } else {
+                    p.classList.add('bubble');
+                    const size = Math.random() * 28 + 10;
+                    p.style.width = `${size}px`;
+                    p.style.height = `${size}px`;
+                    p.style.left = `${Math.random() * 100}vw`;
+                    p.style.animationDuration = `${Math.random() * 6 + 5}s`;
+                    p.style.animationDelay = `${Math.random() * 5}s`;
+                }
+
+                container.appendChild(p);
+            }
+        }
+
+        /**
+         * Initialize App on Load
+         */
+        window.onload = function() {
+            selectFish('platu');
+            generateParticles('deep-sea');
+            state.lastFrameTime = performance.now();
+            requestAnimationFrame(animateLoop);
+        };
+    </script>
+</body>
+</html>
